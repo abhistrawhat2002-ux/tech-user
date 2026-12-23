@@ -3,8 +3,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import {
   getEventCatalogForDisplay,
-  getPublicCourses,
-  type PublicCourse,
 } from "../events/public-data";
 import ParticipantNav from "../participant/ParticipantNav";
 import { requireParticipant } from "../participant/requireParticipant";
@@ -33,16 +31,9 @@ async function RegistrationContent() {
   await requireParticipant("/registration");
   const { events, warning } = await getEventCatalogForDisplay();
 
-  let academicCourses: PublicCourse[] = [];
-  try {
-    academicCourses = await getPublicCourses();
-  } catch (error) {
-    console.error("Could not load academic courses for registration.", error);
-  }
-
   return (
     <main>
-      <section className="event-shell pt-14 sm:pt-20">
+      <section className="event-shell pt-24 sm:pt-28">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--accent)]">
           Participant dashboard
         </p>
@@ -56,7 +47,6 @@ async function RegistrationContent() {
       </section>
       <RegistrationPanel
         events={events}
-        academicCourses={academicCourses}
         warning={warning}
       />
     </main>

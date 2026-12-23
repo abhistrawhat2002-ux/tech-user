@@ -3,7 +3,9 @@ import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import EventDetail from "./EventDetail";
-import { getEventForDisplay } from "../public-data";
+import { getEventForDisplay, getPublicEventWinners } from "../public-data";
+import type { PublicEventWinner } from "../public-data";
+import RegistrationStatusProvider from "../RegistrationStatusProvider";
 
 type EventPageProps = {
   params: Promise<{ slug: string }>;
@@ -47,6 +49,22 @@ async function EventPageContent({ params }: EventPageProps) {
   if (!event) {
     notFound();
   }
+  let winners: PublicEventWinner[] = [];
+  let winnerWarning: string | null = null;
+  try {
+    winners = await getPublicEventWinners(event.slug);
+  } catch (error) {
+    console.error("Could not load published event winners.", error);
+    winnerWarning = "Published winner results are temporarily unavailable.";
+  }
 
-  return <EventDetail event={event} dataWarning={warning} />;
+  return (
+    <RegistrationStatusProvider>
+      <EventDetail
+        event={event}
+        dataWarning={[warning, winnerWarning].filter(Boolean).join(" ") || null}
+        winners={winners}
+      />
+    </RegistrationStatusProvider>
+  );
 }

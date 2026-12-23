@@ -15,6 +15,7 @@ export default function LoginForm() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const callbackError = searchParams.get("auth_error") === "callback";
+  const adminEmailNotice = searchParams.get("notice") === "admin";
   const requestedDestination = searchParams.get("next");
   const registerHref = requestedDestination
     ? `/register?next=${encodeURIComponent(safeNextPath(requestedDestination))}`
@@ -79,12 +80,15 @@ export default function LoginForm() {
           <LuArrowRight aria-hidden="true" className="size-4" />
         </button>
 
-        {(error || callbackError) && (
+        {(error || callbackError || adminEmailNotice) && (
           <p
             role="alert"
             className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm leading-relaxed text-[var(--foreground)]"
           >
-            {error || "We couldn't verify that link. Request a new link or log in again."}
+            {error ||
+              (callbackError
+                ? "We couldn't verify that link. Request a new link or log in again."
+                : "This email is reserved for the admin account. Log in instead.")}
           </p>
         )}
 

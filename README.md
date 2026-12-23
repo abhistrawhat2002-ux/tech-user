@@ -1,16 +1,22 @@
 # Tech Samprathi public application
 
-The public and admin applications use the same Supabase project directly.
-Events, participant accounts, registrations, profiles, and manual payment
-references are stored in Supabase; the public site does not call the admin app.
+The participant site and organizer dashboard share one Supabase project.
+Events, departments, registrations, participant profiles, analytics inputs, and
+payment records live in that shared database; the participant site does not
+depend on the admin app being online.
 
 ## Configure shared Supabase
 
-1. Apply `tech-admin/sql/supabase.sql` once to initialize the shared Supabase
-   project. It now contains all non-seed SQL; `tech-admin/sql/seed-events.sql`
-   remains separate for optional sample event data. The consolidated script
-   includes legacy cleanup/backfill operations, so do not rerun it against a
-   populated project without reviewing those operations first.
+1. For a fresh project, apply `tech-admin/sql/schema.sql` to create the event
+   backend. It creates the initial `CSE` department. Optionally apply
+   `tech-admin/sql/seed.sql` for 30 starter events and fake admin preview data.
+   Use seed data only in a non-production project.
+   To replace an existing public database, back it up, verify the project ref,
+   run `tech-admin/sql/reset.sql`, then apply `schema.sql`.
+   The reset is destructive: it removes all application tables/data and
+   routines in the Supabase `public` schema, including unrelated tables, while
+   preserving extension-owned objects. Reset is not required for normal setup
+   or upgrades.
 2. Configure both apps with the same Supabase project URL and publishable key
    in each app's `.env.local`:
 
@@ -19,15 +25,19 @@ references are stored in Supabase; the public site does not call the admin app.
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
    ```
 
-   Never put a Supabase secret/service-role key in the public app or expose it
-   to the browser. Enable the Supabase Email provider/public signups and add
+   Use the same Supabase URL and publishable key in both apps. The server-only
+   `SUPABASE_SECRET_KEY` is required by admin and Cashfree API routes; never
+   expose it to browser code or use it as the public key. Enable the Supabase
+   Email provider/public signups and add
    `http://localhost:3000/auth/callback` and
    `https://your-domain.example/auth/callback` to Supabase's allowed redirect
    URLs. Replace the production example with each deployed app origin.
 3. Start this app with `npm run dev`. The admin app does not need to be running
    for the public site to load or accept registrations.
-4. In the admin application, add academic courses, create events, choose each
-   event's registration format, and publish it. Draft events remain private.
+4. In the admin application, manage departments and coordinators, create
+   department-linked events, choose each event's registration format, and
+   publish it. Draft events remain private. Admin analytics and payment reports
+   are computed from the shared event, registration, and payment tables.
 
 Participants create an account with their name, email, and password using
 Supabase Auth, then continue to `/home` to browse published events. The
@@ -43,14 +53,15 @@ Proxy refreshes sessions, `/auth/callback` exchanges email-confirmation and
 recovery codes, and `/forgot-password` starts password recovery.
 
 Each team is one registration, with its member details available in the admin
-registration list. Participants confirm before submitting and receive a unique
-five-digit registration reference. Payment is manual UPI: for paid events,
-participants open a QR for the event fee and submit their UTR with their
-registration. The payment stays pending until an admin verifies it in the
-admin portal. Set the same public `NEXT_PUBLIC_UPI_ID` and optional
-`NEXT_PUBLIC_UPI_NAME` values in both apps to show payment instructions.
-Supabase stores the registration, reference, and payment status; it does not
-process payments.
+list. Participants confirm before submitting and receive a unique five-digit
+registration reference. Paid event registrations can be paid through Cashfree:
+configure `CASHFREE_APP_ID`, `CASHFREE_SECRET_KEY`, and `CASHFREE_ENV` (`sandbox`
+or `production`) in `tech-main`, and register
+`https://<tech-main-host>/api/payments/cashfree/webhook` in Cashfree. Cashfree
+orders are created server-side and payment status is confirmed by the signed
+webhook or return-page verification. Manual UPI records remain available for
+admin review; set public `NEXT_PUBLIC_UPI_ID` and optional `NEXT_PUBLIC_UPI_NAME`
+in the app that displays the UPI instructions.
 
 ## Getting Started
 

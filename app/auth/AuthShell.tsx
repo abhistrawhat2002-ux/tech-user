@@ -75,11 +75,7 @@ export default function AuthShell({
       </aside>
 
       <section
-        className={`flex justify-center px-6 sm:px-10 ${
-          alignTop
-            ? "items-center pt-[82px] pb-12"
-            : "items-center py-12 lg:py-28"
-        }`}
+        className="flex items-center justify-center px-6 pt-[82px] pb-12 sm:px-10 lg:py-28"
       >
         <motion.div
           className={`w-full max-w-lg ${alignTop ? "text-center" : ""}`}

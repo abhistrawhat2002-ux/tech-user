@@ -40,7 +40,7 @@ async function ProfileContent() {
   };
 
   return (
-    <main className="event-shell min-h-screen py-14 sm:py-20">
+    <main className="event-shell min-h-screen pb-14 pt-24 sm:pb-20 sm:pt-28">
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--accent)]">
         Participant dashboard
       </p>

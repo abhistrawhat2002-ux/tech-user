@@ -30,7 +30,7 @@ async function ParticipantHomeContent() {
 
   return (
     <main>
-      <section className="event-shell py-14 sm:py-20">
+      <section className="event-shell pb-14 pt-24 sm:pb-20 sm:pt-28">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--accent)]">
           Participant dashboard
         </p>

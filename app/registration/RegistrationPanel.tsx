@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import EventRegistrationForm from "../events/EventRegistrationForm";
+import EventRegistrationForm from "./EventRegistrationForm";
 import type { EventRegistration, FestEvent } from "../events/data";
-import type { PublicCourse } from "../events/public-data";
 
 const defaultRegistration: EventRegistration = {
   teamFormat: "demo-team",
@@ -14,15 +13,31 @@ const defaultRegistration: EventRegistration = {
 
 export default function RegistrationPanel({
   events,
-  academicCourses,
   warning,
 }: {
   events: FestEvent[];
-  academicCourses: PublicCourse[];
   warning: string | null;
 }) {
-  const searchParams = useSearchParams();
-  const requestedSlug = searchParams.get("event");
+  const requestedSlug = useSearchParams().get("event");
+  return (
+    <RegistrationSelection
+      key={requestedSlug ?? ""}
+      events={events}
+      warning={warning}
+      requestedSlug={requestedSlug}
+    />
+  );
+}
+
+function RegistrationSelection({
+  events,
+  warning,
+  requestedSlug,
+}: {
+  events: FestEvent[];
+  warning: string | null;
+  requestedSlug: string | null;
+}) {
   const [selectedSlug, setSelectedSlug] = useState(() => {
     if (requestedSlug && events.some((event) => event.slug === requestedSlug)) {
       return requestedSlug;
@@ -80,9 +95,8 @@ export default function RegistrationPanel({
         eventId={selectedEvent.slug}
         registration={selectedEvent.registration ?? defaultRegistration}
         isOpen={selectedEvent.registrationOpen !== false}
-        academicCourses={academicCourses}
         sectionNumber="01"
-        loginNext={`/registration?event=${selectedEvent.slug}`}
+        loginNext={`/registration?${new URLSearchParams({ event: selectedEvent.slug }).toString()}`}
       />
     </>
   );

@@ -41,6 +41,80 @@ function memberCountIsValid(teamFormat: string, count: number) {
   return count <= 2
 }
 
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ eventId: string }> }
+) {
+  const { eventId } = await context.params
+  if (!UUID_PATTERN.test(eventId)) {
+    return NextResponse.json({ error: "Choose a valid event." }, { status: 400 })
+  }
+
+  const supabase = await createSupabaseServerClient()
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  if (authError && !/auth session missing/i.test(authError.message)) {
+    console.error("[event registration] could not verify Supabase session:", authError.message)
+    return NextResponse.json({ error: "Could not verify your event account. Please try again." }, { status: 503 })
+  }
+  if (!user?.email) {
+    return NextResponse.json({ error: "Log in with your event account to check registration status." }, { status: 401 })
+  }
+
+  const { data: registrations, error: registrationError } = await supabase
+    .from("event_registrations")
+    .select("id,reference_code,registered_at")
+    .eq("event_id", eventId)
+    .eq("auth_user_id", user.id)
+    .eq("status", "registered")
+    .order("registered_at", { ascending: false })
+
+  if (registrationError) {
+    console.error("[event registration] existing registration lookup failed:", registrationError.message)
+    return NextResponse.json({ error: "Your registration status could not be checked." }, { status: 500 })
+  }
+  const activeRegistrations = registrations ?? []
+  if (!activeRegistrations.length) {
+    return NextResponse.json(
+      { registration: null },
+      { headers: { "Cache-Control": "private, no-store" } }
+    )
+  }
+
+  const registrationIds = activeRegistrations.map((registration) => registration.id)
+  const { data: payments, error: paymentError } = await supabase
+    .from("event_payments")
+    .select("registration_id,status")
+    .in("registration_id", registrationIds)
+
+  if (paymentError) {
+    console.error("[event registration] existing payment lookup failed:", paymentError.message)
+    return NextResponse.json({ error: "Your registration payment status could not be checked." }, { status: 500 })
+  }
+
+  const paymentStatuses = new Map(
+    (payments ?? []).map((payment) => [payment.registration_id, payment.status])
+  )
+  const completedRegistration = activeRegistrations.find((registration) => {
+    const paymentStatus = paymentStatuses.get(registration.id)
+    return paymentStatus === "success" || paymentStatus === "not_required"
+  })
+  const registration = completedRegistration ?? activeRegistrations[0]
+  if (!registration) {
+    return NextResponse.json({ registration: null }, { status: 200 })
+  }
+
+  return NextResponse.json(
+    {
+      registration: {
+        id: registration.id,
+        referenceCode: registration.reference_code,
+        paymentStatus: paymentStatuses.get(registration.id) ?? null,
+      },
+    },
+    { headers: { "Cache-Control": "private, no-store" } }
+  )
+}
+
 export async function POST(
   request: Request,
   context: { params: Promise<{ eventId: string }> }
@@ -78,8 +152,8 @@ export async function POST(
   const teamName = text(values.teamName)
   const leaderRollNumber = text(values.leaderRollNumber)
   const leaderDepartment = text(values.leaderDepartment)
+  const leaderSection = text(values.leaderSection)
   const leaderYear = text(values.leaderYear)
-  const academicCourseId = text(values.academicCourseId)
   const organizerNotes = text(values.organizerNotes)
 
   if (!leaderName || leaderName.length > 160) {
@@ -94,6 +168,9 @@ export async function POST(
   if (!leaderDepartment || leaderDepartment.length > 120) {
     return NextResponse.json({ error: "Enter a department up to 120 characters." }, { status: 400 })
   }
+  if (!leaderSection || leaderSection.length > 40) {
+    return NextResponse.json({ error: "Enter a section up to 40 characters." }, { status: 400 })
+  }
   if (!YEARS.has(leaderYear)) {
     return NextResponse.json({ error: "Choose a valid year of study." }, { status: 400 })
   }
@@ -102,9 +179,6 @@ export async function POST(
   }
   if (organizerNotes.length > 1000) {
     return NextResponse.json({ error: "Organizer notes must be 1,000 characters or fewer." }, { status: 400 })
-  }
-  if (academicCourseId && !UUID_PATTERN.test(academicCourseId)) {
-    return NextResponse.json({ error: "Choose a valid academic course." }, { status: 400 })
   }
   if (!Array.isArray(values.members) || values.members.length > 2) {
     return NextResponse.json({ error: "Enter valid team member details." }, { status: 400 })
@@ -157,22 +231,6 @@ export async function POST(
     return NextResponse.json({ error: "Enter a team name." }, { status: 400 })
   }
 
-  if (academicCourseId) {
-    const { data: course, error: courseError } = await supabase
-      .from("academic_courses")
-      .select("id")
-      .eq("id", academicCourseId)
-      .eq("is_active", true)
-      .maybeSingle()
-    if (courseError) {
-      console.error("[event registration] course lookup failed:", courseError.message)
-      return NextResponse.json({ error: "The course could not be checked right now." }, { status: 500 })
-    }
-    if (!course) {
-      return NextResponse.json({ error: "Choose an active academic course." }, { status: 400 })
-    }
-  }
-
   const { data, error } = await supabase
     .from("event_registrations")
     .insert({
@@ -181,10 +239,10 @@ export async function POST(
       participant_name: leaderName,
       participant_email: user.email.toLowerCase(),
       participant_phone: participantPhone,
-      academic_course_id: academicCourseId || null,
       team_name: teamName || null,
       leader_roll_number: leaderRollNumber,
       leader_department: leaderDepartment,
+      leader_section: leaderSection,
       leader_year: leaderYear,
       organizer_notes: organizerNotes || null,
       team_members: members,
@@ -195,8 +253,28 @@ export async function POST(
 
   if (error) {
     if (error.code === "23505") {
+      const constraintDetails = `${error.message} ${error.details ?? ""}`
+      if (
+        constraintDetails.includes("event_registrations_event_user_key") ||
+        constraintDetails.includes("event_registrations_event_email_key")
+      ) {
+        console.error(
+          "[event registration] the database still has single-entry indexes; apply schema.sql."
+        )
+        return NextResponse.json(
+          {
+            error:
+              "This database still limits one entry per account or email for this event. Ask an organizer to update the database schema.",
+          },
+          { status: 503 }
+        )
+      }
+      console.error("[event registration] insert hit a unique constraint:", error.message)
       return NextResponse.json(
-        { error: "This account or email is already registered for the event." },
+        {
+          error:
+            "The registration conflicted with an existing record. Please try again or contact the organizers.",
+        },
         { status: 409 }
       )
     }

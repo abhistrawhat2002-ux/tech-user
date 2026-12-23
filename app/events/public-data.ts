@@ -34,10 +34,12 @@ export type PublicEvent = {
   registrationCount: number
 }
 
-export type PublicCourse = {
+export type PublicEventWinner = {
   id: string
-  name: string
-  code: string | null
+  participantName: string
+  teamName: string | null
+  position: number
+  awardTitle: string | null
 }
 
 type PublicEventRow = {
@@ -149,6 +151,30 @@ export async function getPublicEvent(eventId: string) {
   return events.find((event) => event.id === eventId) ?? null
 }
 
+export async function getPublicEventWinners(eventId: string): Promise<PublicEventWinner[]> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(eventId)) {
+    return []
+  }
+  const { data, error } = await publicSupabaseClient().rpc("get_public_event_winners", {
+    p_event_id: eventId,
+  })
+  if (error) throw new Error(`Could not load published event winners: ${error.message}`)
+
+  return ((data ?? []) as {
+    id: string
+    participant_name: string
+    team_name: string | null
+    position: number
+    award_title: string | null
+  }[]).map((winner) => ({
+    id: winner.id,
+    participantName: winner.participant_name,
+    teamName: winner.team_name,
+    position: winner.position,
+    awardTitle: winner.award_title,
+  }))
+}
+
 export async function getEventCatalogForDisplay() {
   let publicEvents: PublicEvent[] = []
   let warning: string | null = null
@@ -187,17 +213,6 @@ export async function getEventForDisplay(eventId: string) {
       warning: "Live event data is unavailable. This is a preview; registration is not available yet.",
     }
   }
-}
-
-export async function getPublicCourses() {
-  const { data, error } = await publicSupabaseClient()
-    .from("academic_courses")
-    .select("id,name,code")
-    .eq("is_active", true)
-    .order("name", { ascending: true })
-
-  if (error) throw new Error(`Could not load academic courses from Supabase: ${error.message}`)
-  return (data ?? []) as PublicCourse[]
 }
 
 function formatDate(value: string) {

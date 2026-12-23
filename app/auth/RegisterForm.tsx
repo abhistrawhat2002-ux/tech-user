@@ -10,6 +10,7 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/auth-redirect";
 
 export default function RegisterForm() {
+  const registrationDestination = "/home";
   const router = useRouter();
   const searchParams = useSearchParams();
   const [status, setStatus] = useState("");
@@ -27,6 +28,12 @@ export default function RegisterForm() {
 
     const form = event.currentTarget;
     const data = new FormData(form);
+    const email = String(data.get("email") ?? "").trim();
+
+    if (email.toLowerCase() === "admin@gmail.com") {
+      router.replace("/login?notice=admin");
+      return;
+    }
 
     if (!isSupabaseConfigured) {
       setError("Supabase is not configured. Add the shared project URL and publishable key to .env.local.");
@@ -36,22 +43,22 @@ export default function RegisterForm() {
     setSubmitting(true);
     try {
       const { data: result, error: signUpError } = await supabase.auth.signUp({
-        email: String(data.get("email") ?? "").trim(),
+        email,
         password: String(data.get("password") ?? ""),
         options: {
           data: {
             full_name: String(data.get("fullName") ?? "").trim(),
           },
-          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`,
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(registrationDestination)}`,
         },
       });
       if (signUpError) throw signUpError;
 
       if (result.session) {
-        router.replace(nextPath);
+        router.replace(registrationDestination);
         router.refresh();
       } else {
-        setStatus("Account created. Check your email to confirm it, then log in to continue.");
+        setStatus("Account created. Confirm your email and you'll be sent to Home automatically.");
         form.reset();
       }
     } catch (submitError) {

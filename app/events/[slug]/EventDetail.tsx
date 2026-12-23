@@ -5,7 +5,6 @@ import Image from "next/image";
 import { MotionConfig, motion } from "framer-motion";
 import {
   LuArrowRight,
-  LuArrowUpRight,
   LuBrainCircuit,
   LuBug,
   LuCalendarDays,
@@ -29,7 +28,9 @@ import {
 import type { IconType } from "react-icons";
 import { eventIcons } from "../event-icons";
 import type { EventInfoIconName, FestEvent } from "../data";
+import type { PublicEventWinner } from "../public-data";
 import EventStepNav, { type PageSection } from "./EventStepNav";
+import RegistrationAction from "../RegistrationAction";
 
 const informationIcons: Record<EventInfoIconName, IconType> = {
   calendar: LuCalendarDays,
@@ -126,14 +127,30 @@ const reveal = (delay = 0, amount = 0.2) => ({
 export default function EventDetail({
   event,
   dataWarning,
+  winners,
 }: {
   event: FestEvent;
   dataWarning: string | null;
+  winners: PublicEventWinner[];
 }) {
   const Icon = eventIcons[event.icon];
   const registrationAction = event.registration?.teamFormat === "individual"
       ? "Register as a participant"
       : "Register your team";
+  const registrationFee =
+    event.registration === undefined
+      ? ""
+      : typeof event.registration.paymentAmount === "number"
+        ? event.registration.paymentAmount === 0
+          ? "Free"
+          : `₹${event.registration.paymentAmount.toLocaleString("en-IN")}`
+        : event.registration.fee;
+  const registrationFeeContext =
+    event.registration?.paymentAmount === undefined
+      ? "Fee details from the event organizers"
+      : event.registration.paymentAmount === 0
+        ? "No payment required"
+        : `Per ${event.registration.teamFormat === "individual" ? "participant" : "team"}`;
   const highlights = event.content?.metrics ?? [
     { label: "FORMAT", value: event.format, description: event.focus },
     { label: "THE FOCUS", value: event.focus, description: event.bring },
@@ -163,6 +180,9 @@ export default function EventDetail({
     ...(event.registration
       ? [{ id: "registration", label: "How to register" }]
       : []),
+    ...(winners.length > 0
+      ? [{ id: "results", label: "Event winners" }]
+      : []),
     { id: "closing", label: "Explore more events" },
   ].map((section, index) => ({
     ...section,
@@ -183,7 +203,8 @@ export default function EventDetail({
         {/* 1. Hero */}
         <section
           id="top"
-          className="event-hero relative isolate flex min-h-[60vh] scroll-mt-24 items-center overflow-hidden pb-14 pt-24 sm:pb-16 sm:pt-28">
+          className={`event-hero relative isolate flex min-h-[60vh] scroll-mt-24 items-center overflow-hidden pb-14 pt-24 sm:pb-16 sm:pt-28 ${event.heroImage ? "has-image" : ""}`}
+        >
           {event.heroImage && (
             <Image
               src={event.heroImage}
@@ -214,7 +235,7 @@ export default function EventDetail({
                 </div>
                 <div className="mt-6 flex items-center gap-4">
                   <span
-                    className="grid size-14 place-items-center rounded-full border border-[rgb(185_255_102/45%)] bg-[rgb(185_255_102/8%)] text-[var(--accent)] shadow-[0_0_34px_rgb(185_255_102/22%)] sm:size-16"
+                    className="event-hero-icon grid size-14 place-items-center rounded-full border border-[rgb(185_255_102/45%)] bg-[rgb(185_255_102/8%)] text-[var(--accent)] shadow-[0_0_34px_rgb(185_255_102/22%)] sm:size-16"
                     aria-hidden="true"
                   >
                     <Icon className="size-7 sm:size-8" />
@@ -236,18 +257,18 @@ export default function EventDetail({
                   {event.description}
                 </p>
                 <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4">
-                  {event.registration && event.registrationOpen !== false ? (
-                    <Link
-                      href={`/registration?event=${event.slug}`}
+                  {event.registration ? (
+                    <RegistrationAction
+                      eventId={event.slug}
+                      eventTitle={event.title}
+                      registerLabel={registrationAction}
+                      ariaLabel={`Register for ${event.title}`}
+                      isOpen={event.registrationOpen !== false}
+                      unavailableLabel="Registration closed"
                       className="inline-flex min-h-14 items-center gap-3 rounded-full bg-[var(--accent)] px-6 text-base font-bold text-[var(--button-foreground)] shadow-[0_0_28px_rgb(185_255_102/38%)] transition-transform duration-200 hover:-translate-y-0.5 sm:px-7 sm:text-lg"
-                    >
-                      {registrationAction}
-                      <LuArrowUpRight aria-hidden="true" className="size-5" />
-                    </Link>
-                  ) : event.registration ? (
-                    <span className="inline-flex min-h-12 items-center rounded-full border border-dashed border-[rgb(185_255_102/45%)] px-6 text-sm font-semibold text-[var(--accent)]">
-                      Registration closed
-                    </span>
+                      registeredClassName="inline-flex min-h-14 items-center gap-3 rounded-full bg-[var(--accent)] px-6 text-xl font-black text-[var(--button-foreground)] shadow-[0_0_28px_rgb(185_255_102/38%)] sm:px-7 sm:text-2xl"
+                      closedClassName="inline-flex min-h-12 items-center rounded-full border border-dashed border-[rgb(185_255_102/45%)] px-6 text-sm font-semibold text-[var(--accent)]"
+                    />
                   ) : (
                     <span className="inline-flex min-h-12 items-center rounded-full border border-dashed border-[rgb(185_255_102/45%)] px-6 text-sm font-semibold text-[var(--accent)]">
                       Registration opens after official details are confirmed
@@ -515,36 +536,77 @@ export default function EventDetail({
             id="registration"
             className="scroll-mt-24 border-b border-[var(--border)] bg-[var(--surface)]"
           >
-            <div className="event-shell py-16 sm:py-24">
-              <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:gap-16">
-                <div>
+            <div className="event-shell py-12 sm:py-16 lg:py-24">
+              <div className="grid items-start gap-6 sm:gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-center lg:gap-16">
+                <div className="min-w-0">
                   <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--accent)]">
                     {sectionNumber("registration")} · Registration · {event.title}
                   </p>
                   <h2 className="mt-4 text-[clamp(1.5rem,2.8vw,2.5rem)] font-semibold leading-[1.05] tracking-[-0.04em]">
-                    How to register.
+                    Registration details.
                   </h2>
                   <p className="mt-5 max-w-xl text-lg leading-relaxed text-[var(--muted)]">
-                    All events use the same registration form. {event.registration.teamSize} · {event.registration.fee}.
+                    Sign in to complete your registration. {event.registration.teamSize}.
                     {event.registration.registrationDeadline &&
                       ` Registration closes on ${new Date(event.registration.registrationDeadline).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}.`}
                   </p>
                 </div>
-                <div className="flex flex-col items-start gap-4 lg:items-end">
-                  {event.registrationOpen !== false ? (
-                    <Link
-                      href={`/registration?event=${event.slug}`}
-                      className="inline-flex min-h-14 items-center gap-3 rounded-full bg-[var(--accent)] px-7 text-base font-bold text-[var(--button-foreground)] shadow-[0_0_28px_rgb(185_255_102/38%)] transition-transform duration-200 hover:-translate-y-0.5"
-                    >
-                      {registrationAction}
-                      <LuArrowUpRight aria-hidden="true" className="size-5" />
-                    </Link>
-                  ) : (
-                    <span className="inline-flex min-h-12 items-center rounded-full border border-dashed border-[rgb(185_255_102/45%)] px-6 text-sm font-semibold text-[var(--accent)]">
-                      Registration closed
-                    </span>
-                  )}
+                <div className="flex min-w-0 flex-col items-stretch gap-5">
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-5 sm:p-6">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">
+                      Registration fee
+                    </p>
+                    <p className="mt-2 break-words text-4xl font-extrabold leading-tight tracking-tight text-[var(--foreground)] sm:text-5xl">
+                      {registrationFee}
+                    </p>
+                    <p className="mt-2 text-sm text-[var(--muted)]">{registrationFeeContext}</p>
+                  </div>
+                  <RegistrationAction
+                    eventId={event.slug}
+                    eventTitle={event.title}
+                    registerLabel={registrationAction}
+                    ariaLabel={`Register for ${event.title}`}
+                    isOpen={event.registrationOpen !== false}
+                    unavailableLabel="Registration closed"
+                    className="inline-flex min-h-14 items-center justify-center gap-3 rounded-xl bg-[var(--accent)] px-6 text-base font-bold text-[var(--button-foreground)] shadow-[0_0_28px_rgb(185_255_102/24%)] transition-transform duration-200 hover:-translate-y-0.5 sm:w-fit sm:rounded-full sm:px-7"
+                    registeredClassName="inline-flex min-h-14 items-center justify-center gap-3 rounded-xl bg-[var(--accent)] px-6 text-xl font-black text-[var(--button-foreground)] shadow-[0_0_28px_rgb(185_255_102/24%)] sm:w-fit sm:rounded-full sm:px-7 sm:text-2xl"
+                    closedClassName="inline-flex min-h-12 items-center rounded-full border border-dashed border-[rgb(185_255_102/45%)] px-6 text-sm font-semibold text-[var(--accent)]"
+                  />
                 </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {winners.length > 0 && (
+          <section id="results" className="scroll-mt-24 border-b border-[var(--border)]">
+            <div className="event-shell py-16 sm:py-24">
+              <p className="section-kicker justify-start">
+                <span>{sectionNumber("results")}</span> OFFICIAL EVENT RESULTS
+              </p>
+              <h2 className="mt-5 text-[clamp(1.75rem,3.5vw,3.25rem)] font-semibold leading-[1] tracking-[-0.045em]">
+                Meet the <span className="text-[var(--accent)]">winners.</span>
+              </h2>
+              <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {winners.map((winner) => (
+                  <article
+                    key={winner.id}
+                    className="flex items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5"
+                  >
+                    <span className="grid size-12 shrink-0 place-items-center rounded-full bg-[rgb(185_255_102/12%)] text-lg font-black text-[var(--accent)]">
+                      {winner.position}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold uppercase tracking-[0.12em] text-[var(--muted)]">
+                        {winner.awardTitle ?? `Place ${winner.position}`}
+                      </p>
+                      <h3 className="mt-1 truncate text-lg font-semibold">{winner.participantName}</h3>
+                      {winner.teamName && (
+                        <p className="mt-1 truncate text-sm text-[var(--muted)]">{winner.teamName}</p>
+                      )}
+                    </div>
+                  </article>
+                ))}
               </div>
             </div>
           </section>
@@ -572,18 +634,18 @@ export default function EventDetail({
               </div>
 
               <div className="flex flex-col items-start gap-5 lg:items-end">
-                {event.registration && event.registrationOpen !== false ? (
-                  <Link
-                    href={`/registration?event=${event.slug}`}
+                {event.registration ? (
+                  <RegistrationAction
+                    eventId={event.slug}
+                    eventTitle={event.title}
+                    registerLabel={registrationAction}
+                    ariaLabel={`Register for ${event.title}`}
+                    isOpen={event.registrationOpen !== false}
+                    unavailableLabel="Registration closed"
                     className="inline-flex min-h-14 items-center gap-3 rounded-full bg-[#101408] px-7 text-base font-bold text-[#b9ff66] transition-transform duration-200 hover:-translate-y-0.5"
-                  >
-                    {registrationAction}
-                    <LuArrowUpRight aria-hidden="true" className="size-5" />
-                  </Link>
-                ) : event.registration ? (
-                  <span className="inline-flex min-h-12 items-center rounded-full border-2 border-dashed border-[#101408]/50 px-6 text-sm font-bold">
-                    Registration closed
-                  </span>
+                    registeredClassName="inline-flex min-h-14 items-center gap-3 rounded-full bg-[#101408] px-7 text-xl font-black text-[#b9ff66] sm:text-2xl"
+                    closedClassName="inline-flex min-h-12 items-center rounded-full border-2 border-dashed border-[#101408]/50 px-6 text-sm font-bold"
+                  />
                 ) : (
                   <span className="inline-flex min-h-12 items-center rounded-full border-2 border-dashed border-[#101408]/50 px-6 text-sm font-bold">
                     Registration opens after official details are confirmed
