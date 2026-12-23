@@ -1,15 +1,15 @@
-export type AuthRole = "admin" | "student"
+export type AuthRole = "admin" | "coordinator"
 
-/** Canonical sign-in page for each portal. */
+/** Canonical sign-in page for each organizer portal. */
 export const ROLE_LOGIN: Record<AuthRole, string> = {
   admin: "/auth/admin/login",
-  student: "/auth/user/login",
+  coordinator: "/auth/coordinator/login",
 }
 
-/** Canonical landing page for each portal. Never point a signed-in user at a login page. */
+/** Canonical landing page for each organizer portal. */
 export const ROLE_HOME: Record<AuthRole, string> = {
   admin: "/admin/dashboard",
-  student: "/student/profile",
+  coordinator: "/coordinator/dashboard",
 }
 
 /**
@@ -19,12 +19,18 @@ export const ROLE_HOME: Record<AuthRole, string> = {
  */
 export function portalForPath(pathname: string): AuthRole | null {
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return "admin"
-  if (pathname === "/student" || pathname.startsWith("/student/")) return "student"
+  if (pathname === "/coordinator" || pathname.startsWith("/coordinator/")) return "coordinator"
   return null
 }
 
 export function isAuthPath(pathname: string): boolean {
-  return pathname === "/auth" || pathname.startsWith("/auth/")
+  return (
+    pathname === "/auth/login" ||
+    pathname === "/auth/admin" ||
+    pathname.startsWith("/auth/admin/") ||
+    pathname === "/auth/coordinator" ||
+    pathname.startsWith("/auth/coordinator/")
+  )
 }
 
 function safeNextPath(next: string | null): string {
@@ -44,9 +50,7 @@ export function buildLoginUrl(origin: string, role: AuthRole, next?: string | nu
 }
 
 /**
- * Resolves the post-login destination. A `next` param is only honoured when it
- * belongs to the portal the user actually signed into, otherwise a student
- * carrying `?next=/admin/payments` would be sent into the admin area.
+ * Resolves the post-login destination, honoring only same-portal paths.
  */
 export function resolvePostLoginPath(role: AuthRole, next?: string | null): string {
   const target = safeNextPath(next ?? null)

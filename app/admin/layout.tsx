@@ -5,10 +5,10 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   Building2,
-  BookOpen,
   CalendarDays,
   ChartNoAxesCombined,
   CreditCard,
+  Award,
   LayoutDashboard,
   Moon,
   Sun,
@@ -25,12 +25,12 @@ const navigationLinks = [
   { label: "Overview", href: "/admin/dashboard", icon: LayoutDashboard },
   { label: "Events", href: "/admin/events", icon: CalendarDays },
   { label: "Registrations", href: "/admin/registrations", icon: UsersRound },
-  { label: "Users", href: "/admin/users", icon: UserRound },
+  { label: "Coordinators", href: "/admin/coordinators", icon: UserRound },
   { label: "Payments", href: "/admin/payments", icon: CreditCard },
   { label: "Departments", href: "/admin/departments", icon: Building2 },
-  { label: "Courses", href: "/admin/courses", icon: BookOpen },
   { label: "Analytics", href: "/admin/analytics", icon: ChartNoAxesCombined },
   { label: "Winners", href: "/admin/winners", icon: Trophy },
+  { label: "Certificates", href: "/admin/certificates", icon: Award },
 ]
 
 function ThemeToggle({ compact = false }: { compact?: boolean }) {

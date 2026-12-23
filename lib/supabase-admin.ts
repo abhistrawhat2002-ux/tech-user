@@ -141,25 +141,13 @@ export async function authenticateAdminRequest(request: Request): Promise<AdminA
   return { ok: true, userId: data.user.id }
 }
 
-export type StudentAuthResult =
-  | { ok: true; userId: string; studentId: string }
+export type CoordinatorAuthResult =
+  | { ok: true; userId: string; coordinatorId: string; eventIds: string[] }
   | { ok: false; status: 401 | 403 | 500; error: string }
 
-/**
- * Server-side authorisation for student-owned endpoints.
- *
- * Returns the student's own record id alongside the auth user id, so a caller
- * never has to accept a student id from the request body. The installment RPCs
- * are service_role only and take a p_user_id rather than reading the caller's
- * identity, so passing that id in from the browser unchecked would let anyone
- * file a payment claim against another student — the RPC would faithfully check
- * ownership against whatever identity it was handed.
- *
- * A session without an active student row is a 403, not a 404: the account
- * exists and is signed in, but cannot use student self-service while unlinked
- * or deactivated.
- */
-export async function authenticateStudentRequest(request: Request): Promise<StudentAuthResult> {
+export async function authenticateCoordinatorRequest(
+  request: Request
+): Promise<CoordinatorAuthResult> {
   if (!isSupabaseAdminConfigured) {
     console.error("[auth] SUPABASE_SECRET_KEY is missing from .env.local")
     return { ok: false, status: 500, error: "This area is unavailable right now." }
@@ -167,42 +155,44 @@ export async function authenticateStudentRequest(request: Request): Promise<Stud
 
   const header = request.headers.get("authorization") ?? ""
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : ""
-
   if (!token) {
     return { ok: false, status: 401, error: "Sign in to continue." }
   }
 
   const { data, error } = await supabaseAdmin.auth.getUser(token)
-
   if (error || !data.user) {
     return { ok: false, status: 401, error: "Your session has expired. Please sign in again." }
   }
 
-  const { data: student, error: studentError } = await supabaseAdmin
-    .from("students")
-    .select("id, status")
+  const { data: coordinator, error: coordinatorError } = await supabaseAdmin
+    .from("coordinators")
+    .select("id")
     .eq("user_id", data.user.id)
     .maybeSingle()
 
-  if (studentError) {
-    console.error("[auth] student lookup failed:", studentError.message)
+  if (coordinatorError) {
+    console.error("[auth] coordinator lookup failed:", coordinatorError.message)
+    return { ok: false, status: 500, error: "This area is unavailable right now." }
+  }
+  if (!coordinator) {
+    return { ok: false, status: 403, error: "This area is restricted to event coordinators." }
+  }
+
+  const { data: assignments, error: assignmentsError } = await supabaseAdmin
+    .from("coordinator_events")
+    .select("event_id")
+    .eq("coordinator_id", coordinator.id)
+
+  if (assignmentsError) {
+    console.error("[auth] coordinator event assignments lookup failed:", assignmentsError.message)
     return { ok: false, status: 500, error: "This area is unavailable right now." }
   }
 
-  if (!student) {
-    return {
-      ok: false,
-      status: 403,
-      error: "No student enrollment is linked to this account.",
-    }
+  return {
+    ok: true,
+    userId: data.user.id,
+    coordinatorId: coordinator.id,
+    eventIds: (assignments ?? []).map((assignment) => assignment.event_id),
   }
-  if (student.status === "Inactive") {
-    return {
-      ok: false,
-      status: 403,
-      error: "This student account is deactivated. Contact the institute to reactivate it.",
-    }
-  }
-
-  return { ok: true, userId: data.user.id, studentId: student.id }
 }
+

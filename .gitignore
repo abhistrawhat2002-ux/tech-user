@@ -36,7 +36,7 @@ yarn-error.log*
 # from on a fresh clone. Only the literal filename, never .env.local.
 !.env.example
 
-# Local legacy data; never commit student records or certificate exports.
+# Local-only data and exports; never commit personal records.
 /local-only/
 
 # vercel

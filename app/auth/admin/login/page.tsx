@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,7 +19,7 @@ import { PasswordVisibilityToggle } from "@/components/auth/password-visibility-
 export default function AdminLoginPage() {
   const router = useRouter()
   const { toast } = useToast()
-  const { isAuthenticated, loading: sessionLoading } = useAuthState()
+  const { loading: sessionLoading } = useAuthState()
 
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -37,12 +38,6 @@ export default function AdminLoginPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (prefill) setEmail(prefill)
   }, [])
-
-  useEffect(() => {
-    if (!sessionLoading && isAuthenticated) {
-      router.replace(resolvePostLoginPath("admin", readNextPath()))
-    }
-  }, [sessionLoading, isAuthenticated, router])
 
   function validate() {
     const next: { email?: string; password?: string } = {}
@@ -138,7 +133,7 @@ export default function AdminLoginPage() {
         return
       }
 
-      toast("Signed in to the admin panel", { variant: "success" })
+      toast("Signed in to the admin panel.", { variant: "success" })
       router.replace(resolvePostLoginPath("admin", readNextPath()))
       router.refresh()
     } catch (err) {
@@ -160,8 +155,8 @@ export default function AdminLoginPage() {
           <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-amber-500/10">
             <Shield className="size-7 text-amber-600 dark:text-amber-500" />
           </div>
-          <CardTitle className="text-2xl font-bold">Event organizer</CardTitle>
-          <CardDescription>Sign in to manage college events</CardDescription>
+          <CardTitle className="text-2xl font-bold">Admin sign in</CardTitle>
+          <CardDescription>Sign in with your admin account to open the organizer dashboard.</CardDescription>
         </CardHeader>
 
         <CardContent>
@@ -244,7 +239,7 @@ export default function AdminLoginPage() {
           </form>
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
-            Organizer access only
+            Organizer access only ·             <Link className="underline underline-offset-4" href="/auth/login">Change portal</Link>
           </p>
         </CardContent>
       </Card>

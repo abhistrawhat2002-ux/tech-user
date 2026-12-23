@@ -49,7 +49,6 @@ type RegistrationRow = {
     title: string
     departments: Relation<{ name: string }>
   }>
-  academic_courses: Relation<{ name: string }>
   event_payments: Relation<{ status: EventPaymentStatus }>
 }
 
@@ -61,7 +60,6 @@ function one<T>(value: Relation<T> | undefined): T | null {
 function toRegistration(row: RegistrationRow): EventRegistration {
   const event = one(row.events)
   const department = one(event?.departments)
-  const course = one(row.academic_courses)
   const payment = one(row.event_payments)
   return {
     id: row.id,
@@ -71,7 +69,6 @@ function toRegistration(row: RegistrationRow): EventRegistration {
     participantName: row.participant_name,
     participantEmail: row.participant_email,
     participantPhone: row.participant_phone,
-    academicCourse: course?.name ?? null,
     collegeName: row.college_name,
     teamName: row.team_name,
     leaderRollNumber: row.leader_roll_number,
@@ -109,7 +106,7 @@ export async function GET(request: Request) {
     let query = supabaseAdmin
       .from("event_registrations")
       .select(
-        "id,event_id,participant_name,participant_email,participant_phone,college_name,team_name,leader_roll_number,leader_department,leader_year,organizer_notes,team_members,fee_amount,status,registered_at,events!inner(title,departments(name)),academic_courses(name),event_payments!inner(status)",
+        "id,event_id,participant_name,participant_email,participant_phone,college_name,team_name,leader_roll_number,leader_department,leader_year,organizer_notes,team_members,fee_amount,status,registered_at,events!inner(title,departments(name)),event_payments!inner(status)",
         { count: "exact" }
       )
       .order("registered_at", { ascending: false })
@@ -151,8 +148,6 @@ export async function POST(request: Request) {
     const participantName = bodyText(parsed.body, "participantName")
     const participantEmail = bodyText(parsed.body, "participantEmail").toLowerCase()
     const participantPhone = bodyText(parsed.body, "participantPhone")
-    const academicCourseId = bodyText(parsed.body, "academicCourseId")
-
     if (!isUuid(eventId)) return NextResponse.json({ error: "Select a valid event." }, { status: 400 })
     if (!participantName || participantName.length > 160) {
       return NextResponse.json({ error: "Enter a participant name up to 160 characters." }, { status: 400 })
@@ -163,21 +158,6 @@ export async function POST(request: Request) {
     if (!/^[+0-9 ()-]{5,32}$/.test(participantPhone)) {
       return NextResponse.json({ error: "Enter a valid participant phone number." }, { status: 400 })
     }
-    if (academicCourseId && !isUuid(academicCourseId)) {
-      return NextResponse.json({ error: "Select a valid academic course." }, { status: 400 })
-    }
-    if (academicCourseId) {
-      const { data: course, error: courseError } = await supabaseAdmin
-        .from("academic_courses")
-        .select("id,is_active")
-        .eq("id", academicCourseId)
-        .maybeSingle()
-      if (courseError) return databaseErrorResponse(courseError, "admin event registration create")
-      if (!course || !course.is_active) {
-        return NextResponse.json({ error: "Select an active academic course." }, { status: 400 })
-      }
-    }
-
     const { data, error } = await supabaseAdmin
       .from("event_registrations")
       .insert({
@@ -185,7 +165,6 @@ export async function POST(request: Request) {
         participant_name: participantName,
         participant_email: participantEmail,
         participant_phone: participantPhone,
-        academic_course_id: academicCourseId || null,
         status: "registered",
       })
       .select("id")

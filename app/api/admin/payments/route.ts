@@ -11,7 +11,12 @@ import {
 } from "@/lib/event-admin-api"
 import { supabaseAdmin } from "@/lib/supabase-admin"
 import { isValidDateOnly } from "@/lib/date-only"
-import type { EventPayment, EventPaymentStatus, PagedResult } from "@/lib/event-management"
+import type {
+  EventPayment,
+  EventPaymentProvider,
+  EventPaymentStatus,
+  PagedResult,
+} from "@/lib/event-management"
 
 const PAGE_SIZE = 25
 const EXPORT_BATCH_SIZE = 1000
@@ -25,6 +30,9 @@ type PaymentRow = {
   amount: number
   status: EventPaymentStatus
   transaction_id: string | null
+  payment_provider: EventPaymentProvider | null
+  cashfree_order_id: string | null
+  payment_method: string | null
   created_at: string
   verified_at: string | null
   event_registrations: Relation<{
@@ -60,6 +68,9 @@ function toPayment(row: PaymentRow): EventPayment {
     amount: Number(row.amount),
     status: row.status,
     transactionId: row.transaction_id,
+    paymentProvider: row.payment_provider === "cashfree" ? "cashfree" : "manual",
+    cashfreeOrderId: row.cashfree_order_id,
+    paymentMethod: row.payment_method,
     date: row.created_at,
     verifiedAt: row.verified_at,
   }
@@ -105,7 +116,7 @@ export async function GET(request: Request) {
       let query = supabaseAdmin
         .from("event_payments")
         .select(
-          "id,registration_id,amount,status,transaction_id,created_at,verified_at,event_registrations!inner(id,event_id,participant_name,participant_email,events!inner(title,department_id,departments(name)))",
+          "id,registration_id,amount,status,transaction_id,payment_provider,cashfree_order_id,payment_method,created_at,verified_at,event_registrations!inner(id,event_id,participant_name,participant_email,events!inner(title,department_id,departments(name)))",
           { count: "exact" }
         )
         .order("created_at", { ascending: false })
@@ -118,7 +129,7 @@ export async function GET(request: Request) {
       if (toDate) query = query.lte("created_at", `${toDate}T23:59:59.999Z`)
       if (search) {
         query = query.or(
-          `transaction_id.ilike.%${search}%,event_registrations.participant_name.ilike.%${search}%,event_registrations.participant_email.ilike.%${search}%`
+          `transaction_id.ilike.%${search}%,cashfree_order_id.ilike.%${search}%,event_registrations.participant_name.ilike.%${search}%,event_registrations.participant_email.ilike.%${search}%`
         )
       }
       return query
@@ -143,14 +154,17 @@ export async function GET(request: Request) {
 
       const records = rows.map(toPayment)
       const csv = [
-        ["Participant", "Event", "Department", "Amount", "Status", "Transaction ID", "Date"].map(csvCell).join(","),
+        ["Participant", "Event", "Department", "Amount", "Status", "Provider", "Payment Method", "Transaction ID", "Cashfree Order ID", "Date"].map(csvCell).join(","),
         ...records.map((payment) => [
           payment.participantName,
           payment.eventTitle,
           payment.departmentName,
           payment.amount.toFixed(2),
           payment.status,
+          payment.paymentProvider,
+          payment.paymentMethod,
           payment.transactionId,
+          payment.cashfreeOrderId,
           payment.date,
         ].map(csvCell).join(",")),
       ].join("\r\n")

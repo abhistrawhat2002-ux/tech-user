@@ -2,11 +2,10 @@
 
 import { useEffect } from "react"
 import { useRouter } from "next/navigation"
-import Link from "next/link"
-import { Loader2, ShieldAlert, LogOut, ArrowRight } from "lucide-react"
+import { Loader2, ShieldAlert, LogOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { useAuthRole, useAuthState, ROLE_HOME, ROLE_LOGIN, type AuthRole } from "@/hooks/use-auth"
+import { useAuthRole, useAuthState, ROLE_LOGIN, type AuthRole } from "@/hooks/use-auth"
 import { isSupabaseConfigured } from "@/lib/supabase"
 import { useToast } from "@/components/ui/sonner"
 
@@ -67,13 +66,6 @@ export function AuthGuard({ role, children }: AuthGuardProps) {
   }
 
   if (resolvedRole !== role) {
-    // Send them straight to the portal they actually belong to, not to that
-    // portal's login page (which would just bounce them back here).
-    const destination =
-      resolvedRole === "admin" || (role !== "admin" && resolvedRole === "student")
-        ? ROLE_HOME[resolvedRole]
-        : null
-
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
         <Card className="w-full max-w-md">
@@ -82,23 +74,13 @@ export function AuthGuard({ role, children }: AuthGuardProps) {
               <ShieldAlert className="size-7 text-amber-600 dark:text-amber-400" />
             </div>
             <CardTitle className="text-xl font-bold">
-              {resolvedRole === "none" ? "No portal access" : "Wrong portal"}
+              No portal access
             </CardTitle>
             <CardDescription>
-              {resolvedRole === "none"
-                ? "Your account is signed in, but it isn't linked to an event organizer profile. Contact an existing organizer to get access."
-                : `You're signed in as a ${resolvedRole}. This page is only for ${role} accounts.`}
+              Your account is signed in, but it isn&apos;t linked to an event organizer profile. Contact an existing organizer to get access.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            {destination && (
-              <Link href={destination} className="block">
-                <Button className="h-10 w-full gap-2">
-                  Go to {resolvedRole} portal
-                  <ArrowRight className="size-4" />
-                </Button>
-              </Link>
-            )}
             <Button
               variant="outline"
               className="h-10 w-full gap-2"

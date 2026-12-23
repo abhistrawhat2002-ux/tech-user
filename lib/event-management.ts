@@ -39,15 +39,24 @@ export type EventDisplayDetails = {
 export type Department = {
   id: string
   name: string
-  coordinator: string | null
   eventCount: number
 }
 
-export type AcademicCourse = {
+export type Coordinator = {
   id: string
-  name: string
-  code: string | null
-  isActive: boolean
+  userId: string
+  fullName: string
+  email: string
+  eventId: string | null
+  createdAt: string
+}
+
+export type CoordinatorEventOption = {
+  id: string
+  title: string
+  eventDate: string
+  departmentName: string
+  status: EventStatus
 }
 
 export type AdminEvent = {
@@ -77,7 +86,6 @@ export type EventRegistration = {
   participantName: string
   participantEmail: string
   participantPhone: string
-  academicCourse: string | null
   collegeName: string | null
   teamName: string | null
   leaderRollNumber: string | null
@@ -96,6 +104,8 @@ export type EventRegistration = {
   paymentStatus: EventPaymentStatus
 }
 
+export type EventPaymentProvider = "manual" | "cashfree"
+
 export type EventPayment = {
   id: string
   registrationId: string
@@ -107,6 +117,9 @@ export type EventPayment = {
   amount: number
   status: EventPaymentStatus
   transactionId: string | null
+  paymentProvider: EventPaymentProvider
+  cashfreeOrderId: string | null
+  paymentMethod: string | null
   date: string
   verifiedAt: string | null
 }
@@ -120,6 +133,7 @@ export type EventWinner = {
   participantName: string
   participantEmail: string
   position: number
+  totalScore: number | null
   awardTitle: string | null
   status: WinnerStatus
 }

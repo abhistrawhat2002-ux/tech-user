@@ -10,6 +10,10 @@ export type AdminLookup =
    */
   | { ok: false; error: string }
 
+export type CoordinatorLookup =
+  | { ok: true; isCoordinator: boolean }
+  | { ok: false; error: string }
+
 /**
  * Single source of truth for "does this account have admin access?".
  *
@@ -39,13 +43,26 @@ export async function lookupAdmin(
   return { ok: true, isAdmin: Boolean(data) }
 }
 
+export async function lookupCoordinator(
+  client: SupabaseClient,
+  userId: string
+): Promise<CoordinatorLookup> {
+  const { data, error } = await client
+    .from("coordinators")
+    .select("id")
+    .eq("user_id", userId)
+    .maybeSingle()
+
+  if (error) {
+    return { ok: false, error: error.message }
+  }
+
+  return { ok: true, isCoordinator: Boolean(data) }
+}
+
 /**
- * Resolves which portal an authenticated user belongs to.
- *
- * Admins are checked first so a user who somehow has rows in both tables keeps
- * staff access. Returns "none" when the account is valid but not yet linked to
- * a student or admin profile, which is a state the UI must explain rather than
- * treat as a failed sign-in.
+ * Resolves an authenticated user's organizer role. Returns "none" when the
+ * account has no administrator or coordinator profile.
  */
 export async function resolveRole(
   client: SupabaseClient,
@@ -55,31 +72,16 @@ export async function resolveRole(
 
   if (!admin.ok) {
     console.error("[auth] admins lookup failed:", admin.error)
+    return "none"
   }
 
-  if (admin.ok && admin.isAdmin) return "admin"
+  if (admin.isAdmin) return "admin"
 
-  const { data: student, error: studentError } = await client
-    .from("students")
-    .select("id")
-    .eq("user_id", userId)
-    .maybeSingle()
-
-  if (studentError) {
-    console.error("[auth] students lookup failed:", studentError.message)
+  const coordinator = await lookupCoordinator(client, userId)
+  if (!coordinator.ok) {
+    console.error("[auth] coordinator lookup failed:", coordinator.error)
+    return "none"
   }
 
-  if (student) return "student"
-
-  const { data: oldStudent, error: oldStudentError } = await client
-    .from("old_students")
-    .select("id")
-    .eq("user_id", userId)
-    .maybeSingle()
-
-  if (oldStudentError) {
-    console.error("[auth] old students lookup failed:", oldStudentError.message)
-  }
-
-  return oldStudent ? "student" : "none"
+  return coordinator.isCoordinator ? "coordinator" : "none"
 }

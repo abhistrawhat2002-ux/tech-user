@@ -62,10 +62,16 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   /**
-   * Only the two portals and the auth pages are matched. A negative pattern is
+   * Only the organizer portals and the auth pages are matched. A negative pattern is
    * not used because a narrower matcher is easier to reason about: adding a
-   * third protected area means adding it here, which fails loudly rather than
+   * protected area means adding it here, which fails loudly rather than
    * silently leaving it open.
    */
-  matcher: ["/admin/:path*", "/student/:path*", "/auth/:path*"],
+  matcher: [
+    "/admin/:path*",
+    "/coordinator/:path*",
+    "/auth/login",
+    "/auth/admin/:path*",
+    "/auth/coordinator/:path*",
+  ],
 }

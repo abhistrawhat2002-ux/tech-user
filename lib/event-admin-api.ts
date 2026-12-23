@@ -121,7 +121,7 @@ export function databaseErrorResponse(
 
   if (["42P01", "42703", "42883", "PGRST202", "PGRST204", "PGRST205"].includes(code)) {
     return NextResponse.json(
-      { error: "Event data is not available yet. Apply the updated sql/supabase.sql schema." },
+      { error: "Event data is not available yet. Apply tech-admin/sql/schema.sql in the Supabase SQL Editor, then reload this page." },
       { status: 503, headers: { "Cache-Control": "private, no-store" } }
     )
   }

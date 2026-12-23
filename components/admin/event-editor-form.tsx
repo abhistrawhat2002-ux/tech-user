@@ -122,7 +122,13 @@ function sectionDraft(section?: EventInfoSection): EventInfoSection {
   }
 }
 
-export function EventEditorForm({ eventId }: { eventId?: string }) {
+export function EventEditorForm({
+  eventId,
+  initialDepartmentId,
+}: {
+  eventId?: string
+  initialDepartmentId?: string
+}) {
   const router = useRouter()
   const { data: departmentData, loading: departmentsLoading, error: departmentsError } =
     useAdminApi<DepartmentResponse>("/api/admin/departments")
@@ -133,6 +139,10 @@ export function EventEditorForm({ eventId }: { eventId?: string }) {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const editing = Boolean(eventId)
+  const suggestedDepartmentId =
+    departmentData?.items.find((item) => item.id === initialDepartmentId)?.id ??
+    departmentData?.items[0]?.id ??
+    ""
 
   useEffect(() => {
     if (!eventId) return
@@ -217,7 +227,11 @@ export function EventEditorForm({ eventId }: { eventId?: string }) {
       if (shouldPublish && Date.parse(registrationDeadline) <= Date.now()) {
         throw new Error("Set a future registration deadline before publishing.")
       }
-      const payload = { ...fields, registrationDeadline }
+      const payload = {
+        ...fields,
+        departmentId: fields.departmentId || suggestedDepartmentId,
+        registrationDeadline,
+      }
       if (eventId) {
         await adminApiFetch(`/api/admin/events/${eventId}`, {
           method: "PATCH",
@@ -288,7 +302,7 @@ export function EventEditorForm({ eventId }: { eventId?: string }) {
             </div>
             <div className="space-y-2">
               <Label htmlFor="event-department">Department</Label>
-              <select id="event-department" value={fields.departmentId} onChange={(event) => setField("departmentId", event.target.value)} required className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">
+              <select id="event-department" value={fields.departmentId || suggestedDepartmentId} onChange={(event) => setField("departmentId", event.target.value)} required className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm">
                 <option value="" disabled>Select a department</option>
                 {(departmentData?.items ?? []).map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
               </select>

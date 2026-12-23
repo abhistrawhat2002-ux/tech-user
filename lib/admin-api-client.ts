@@ -85,7 +85,7 @@ export async function adminApiDownload(url: string, filename: string): Promise<v
   URL.revokeObjectURL(objectUrl)
 }
 
-export function useAdminApi<T>(url: string) {
+export function useAdminApi<T>(url: string, enabled = true) {
   const [revision, setRevision] = useState(0)
   const [state, setState] = useState<{
     url: string
@@ -95,6 +95,8 @@ export function useAdminApi<T>(url: string) {
   }>({ url, loading: true, data: null, error: null })
 
   useEffect(() => {
+    if (!enabled) return
+
     let active = true
     adminApiFetch<T>(url)
       .then((data) => {
@@ -114,15 +116,15 @@ export function useAdminApi<T>(url: string) {
     return () => {
       active = false
     }
-  }, [url, revision])
+  }, [url, revision, enabled])
 
   const refresh = useCallback(() => setRevision((current) => current + 1), [])
   const isCurrent = state.url === url
 
   return {
-    data: isCurrent ? state.data : null,
-    loading: !isCurrent || state.loading,
-    error: isCurrent ? state.error : null,
+    data: enabled && isCurrent ? state.data : null,
+    loading: enabled && (!isCurrent || state.loading),
+    error: enabled && isCurrent ? state.error : null,
     refresh,
   }
 }

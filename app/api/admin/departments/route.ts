@@ -12,7 +12,6 @@ import type { Department } from "@/lib/event-management"
 type DepartmentRow = {
   id: string
   name: string
-  coordinator: string | null
   events: { count: number }[]
 }
 
@@ -20,7 +19,7 @@ export async function GET(request: Request) {
   return withEventAdmin(request, "admin departments", async () => {
     const { data, error } = await supabaseAdmin
       .from("departments")
-      .select("id,name,coordinator,events(count)")
+      .select("id,name,events(count)")
       .order("name", { ascending: true })
 
     if (error) return databaseErrorResponse(error, "admin departments")
@@ -28,7 +27,6 @@ export async function GET(request: Request) {
     const items: Department[] = ((data ?? []) as DepartmentRow[]).map((department) => ({
       id: department.id,
       name: department.name,
-      coordinator: department.coordinator,
       eventCount: department.events[0]?.count ?? 0,
     }))
 
@@ -42,18 +40,14 @@ export async function POST(request: Request) {
     if (!parsed.ok) return parsed.response
 
     const name = bodyText(parsed.body, "name")
-    const coordinator = bodyText(parsed.body, "coordinator")
     if (!name || name.length > 120) {
       return NextResponse.json({ error: "Enter a department name up to 120 characters." }, { status: 400 })
-    }
-    if (coordinator.length > 120) {
-      return NextResponse.json({ error: "Coordinator name must be 120 characters or fewer." }, { status: 400 })
     }
 
     const { data, error } = await supabaseAdmin
       .from("departments")
-      .insert({ name, coordinator: coordinator || null })
-      .select("id,name,coordinator")
+      .insert({ name })
+      .select("id,name")
       .single()
 
     if (error) return databaseErrorResponse(error, "admin departments")
@@ -68,19 +62,18 @@ export async function PATCH(request: Request) {
 
     const id = bodyText(parsed.body, "id")
     const name = bodyText(parsed.body, "name")
-    const coordinator = bodyText(parsed.body, "coordinator")
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
       return NextResponse.json({ error: "Choose a valid department." }, { status: 400 })
     }
-    if (!name || name.length > 120 || coordinator.length > 120) {
-      return NextResponse.json({ error: "Enter a valid department name and coordinator." }, { status: 400 })
+    if (!name || name.length > 120) {
+      return NextResponse.json({ error: "Enter a valid department name." }, { status: 400 })
     }
 
     const { data, error } = await supabaseAdmin
       .from("departments")
-      .update({ name, coordinator: coordinator || null })
+      .update({ name })
       .eq("id", id)
-      .select("id,name,coordinator,events(count)")
+      .select("id,name,events(count)")
       .maybeSingle()
 
     if (error) return databaseErrorResponse(error, "admin departments")
@@ -91,7 +84,6 @@ export async function PATCH(request: Request) {
       item: {
         id: row.id,
         name: row.name,
-        coordinator: row.coordinator,
         eventCount: row.events[0]?.count ?? 0,
       } satisfies Department,
     })

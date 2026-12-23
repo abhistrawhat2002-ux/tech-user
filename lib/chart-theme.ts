@@ -1,21 +1,17 @@
 export const CHART_COLORS = {
-  primary: "#22c55e",
-  emerald: "#22c55e",
-  violet: "#8b5cf6",
-  sky: "#0ea5e9",
-  amber: "#f59e0b",
-  rose: "#ef4444",
-  indigo: "#4f46e5",
-  slate: "#64748b",
+  primary: "var(--chart-1)",
+  blue: "var(--chart-2)",
+  mediumBlue: "var(--chart-3)",
+  lightBlue: "var(--chart-4)",
+  deepBlue: "var(--chart-5)",
 }
 
 export const CHART_PALETTE = [
-  "#22c55e",
-  "#0ea5e9",
-  "#8b5cf6",
-  "#f59e0b",
-  "#ef4444",
-  "#4f46e5",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
 ]
 
 export const tooltipStyle: React.CSSProperties = {
