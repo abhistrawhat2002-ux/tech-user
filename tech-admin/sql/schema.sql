@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS public.admins (
   email TEXT NOT NULL UNIQUE,
   role TEXT NOT NULL DEFAULT 'Administrator',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+); 
 
 CREATE OR REPLACE FUNCTION public.is_admin()
 RETURNS BOOLEAN
